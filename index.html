@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    body {
+      font-family: sans-serif;
+      transition: background-color 0.15s ease; 
+      margin: 0;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      touch-action: manipulation; 
+      min-height: 100vh; 
+
+      /* PNG Background Setup */
+      background-image: url("ocean.png"); 
+      background-size: cover;             
+      background-position: center;        
+      background-attachment: fixed;       
+      background-color: #3ce0da;          
+    }
+    
+    body.flash-red {
+      background-color: #ef4444;
+    }
+
+    body.flash-green {
+      background-color: #22c55e;
+    }
+
+    #setup-area {
+      margin-bottom: 20px;
+      padding: 15px;
+      background-color: #f8fafc;
+      border: 1px solid #cbd5e1;
+      max-width: 500px;
+      width: 100%;
+      box-sizing: border-box;
+      border-radius: 8px;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    #setup-area input {
+      width: 60px;
+      margin-right: 15px;
+      padding: 5px;
+    }
+
+    #setup-area label {
+      margin-right: 5px;
+      font-weight: bold;
+      font-size: 0.9rem;
+    }
+
+    #setup-area button {
+      padding: 10px 15px;
+      font-size: 1rem;
+      margin-top: 10px;
+      width: 100%;
+    }
+
+    #game-area {
+      display: none; 
+      width: 100%;
+      max-width: 500px;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    #top-panel {
+      background-color: rgba(241, 245, 249, 0.95);
+      padding: 15px;
+      border-radius: 8px;
+      border: 1px solid #cbd5e1;
+      width: 100%;
+      box-sizing: border-box;
+      margin-bottom: 20px;
+    }
+
+    #score-display-container {
+      font-size: 1.1rem;
+      font-weight: bold;
+      margin-bottom: 15px;
+      display: flex;
+      justify-content: space-between;
+      width: 100%;
+    }
+
+    #action-controls {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 15px;
+      width: 100%;
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 12px 5px;
+      border: 2px solid #cbd5e1;
+      background-color: white;
+      border-radius: 8px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .action-btn.active {
+      background-color: #3b82f6;
+      color: white;
+      border-color: #2563eb;
+    }
+
+    .action-btn[data-action="mine"].active {
+      background-color: #ef4444;
+      border-color: #b91c1c;
+    }
+
+    #grid-container {
+      display: grid;
+      gap: 1px; 
+      width: 100%;
+      border: 4px solid #334155; 
+      background-color: #94a3b8; 
+      box-sizing: border-box;
+    }
+    
+    .grid-cell {
+      cursor: pointer; 
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 1.2rem;
+      color: #334155; 
+      user-select: none;
+      aspect-ratio: 1; 
+    }
+
+    #game-over-screen, #game-win-screen {
+      display: none; 
+      text-align: center;
+      padding: 40px;
+      border-radius: 8px;
+      margin-top: 20px;
+      max-width: 300px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    #game-over-screen {
+      background-color: #fee2e2;
+      border: 2px solid #ef4444;
+    }
+
+    #game-over-screen h1 {
+      color: #b91c1c;
+      margin-top: 0;
+    }
+
+    #game-win-screen {
+      background-color: #dcfce7;
+      border: 2px solid #22c55e;
+    }
+
+    #game-win-screen h1 {
+      color: #15803d;
+      margin-top: 0;
+    }
+
+    button {
+      padding: 10px 15px;
+      font-size: 1rem;
+      border-radius: 5px;
+      border: 1px solid #94a3b8;
+      background-color: #f1f5f9;
+      cursor: pointer;
+    }
+
+    .exploding {
+      animation: explosion-effect 1s ease-out; 
+      color: transparent !important; 
+      pointer-events: none; 
+    }
+
+    @keyframes explosion-effect {
+      0% { 
+        background-color: #ef4444; 
+        transform: scale(1); 
+      }
+      30% { 
+        background-color: #fb923c; 
+        transform: scale(1.15); 
+        border-radius: 25%; 
+      }
+      100% { 
+        transform: scale(1); 
+        border-radius: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="setup-area">
+    <h3>Grid Generator</h3>
+    <p>Enter grid dimensions (1-10).</p>
+    <p><em>Watch out for the Mines, specify how many as a %.</em></p>
+    
+    <div style="margin-bottom: 10px; display: flex; flex-direction: column;">
+      <div class="input-row">
+        <label for="row-input">Rows:</label>
+        <input type="number" id="row-input" min="1" max="10" value="5">
+        
+        <label for="col-input">Cols:</label>
+        <input type="number" id="col-input" min="1" max="10" value="5">
+      </div>
+
+      <div class="input-row">
+        <label for="percent-input">Mines %:</label>
+        <input type="number" id="percent-input" min="1" max="100" value="10">
+
+        <label for="speed-input">Speed (s):</label>
+        <input type="number" id="speed-input" min="0" max="60" value="0">
+      </div>
+    </div>
+    
+    <button id="generate-btn">Create Grid</button>
+  </div>
+
+  <div id="game-area" style="display: none;">
+    <div id="top-panel">
+      <div id="score-display-container">
+        <div>Mines: <span id="mines-left">0</span></div>
+      </div>
+      
+      <div id="action-controls">
+        <button class="action-btn active" data-action="up">Level Up</button>
+        <button class="action-btn" data-action="down">Level Down</button>
+        <button class="action-btn" data-action="mine">Destroy Mine</button>
+      </div>
+    </div>
+
+    <div id="grid-container"></div>
+  </div>
+
+  <div id="game-over-screen">
+    <h1>GAME OVER</h1>
+    <button id="return-btn">Return to Setup</button>
+  </div>
+
+  <div id="game-win-screen">
+    <h1>YOU WIN!</h1>
+    <button id="win-return-btn">Return to Setup</button>
+  </div>
+
+  <script>
+    const setupArea = document.getElementById('setup-area');
+    const gameArea = document.getElementById('game-area');
+    const gameOverScreen = document.getElementById('game-over-screen');
+    const gameWinScreen = document.getElementById('game-win-screen');
+    const container = document.getElementById('grid-container');
+    const generateBtn = document.getElementById('generate-btn');
+    const returnBtn = document.getElementById('return-btn');
+    const winReturnBtn = document.getElementById('win-return-btn');
+    const rowInput = document.getElementById('row-input');
+    const colInput = document.getElementById('col-input');
+    const percentInput = document.getElementById('percent-input');
+    const speedInput = document.getElementById('speed-input');
+    const minesLeftElement = document.getElementById('mines-left');
+    const actionBtns = document.querySelectorAll('.action-btn');
+
+    const colors = ['#e2e8f0', 'pink', 'lightblue', 'green']; 
+    let isBad = []; 
+    let gridRows = 0;
+    let gridCols = 0;
+    let currentAction = 'up';
+    let minePercent = 0;
+    let mineSpeed = 0;
+    let moveInterval = null;
+
+    // Handle Action Toggle
+    actionBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        actionBtns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentAction = btn.dataset.action;
+      });
+    });
+
+    function updateAllCellCounts() {
+      const allCells = document.querySelectorAll('.grid-cell');
+      allCells.forEach(cell => {
+        let r = parseInt(cell.dataset.r);
+        let c = parseInt(cell.dataset.c);
+        let l = parseInt(cell.dataset.l);
+        cell.innerText = countBadNeighbors(r, c, l);
+      });
+    }
+
+    function triggerGameOver() {
+      clearInterval(moveInterval);
+      document.body.classList.add('flash-red');
+      setTimeout(() => {
+        document.body.classList.remove('flash-red');
+      }, 150);
+      gameArea.style.display = 'none';
+      gameOverScreen.style.display = 'block';
+    }
+
+    function triggerGameWin() {
+      clearInterval(moveInterval);
+      document.body.classList.add('flash-green');
+      setTimeout(() => {
+        document.body.classList.remove('flash-green');
+      }, 150);
+      gameArea.style.display = 'none';
+      gameWinScreen.style.display = 'block';
+    }
+
+    function resetToSetup() {
+      clearInterval(moveInterval);
+      gameOverScreen.style.display = 'none';
+      gameWinScreen.style.display = 'none';
+      setupArea.style.display = 'block';
+    }
+
+    returnBtn.addEventListener('click', resetToSetup);
+    winReturnBtn.addEventListener('click', resetToSetup);
+
+    function countBadNeighbors(r, c, l) {
+      let count = 0;
+      
+      if (isBad[r][c][l]) count++;
+      
+      if (c > 0 && isBad[r][c - 1][l]) count++;
+      if (c < gridCols - 1 && isBad[r][c + 1][l]) count++;
+      
+      if (r > 0 && isBad[r - 1][c][l]) count++;
+      if (r < gridRows - 1 && isBad[r + 1][c][l]) count++;
+      
+      if (l > 0 && isBad[r][c][l - 1]) count++;
+      if (l < 3 && isBad[r][c][l + 1]) count++;
+
+      return count;
+    }
+
+    function moveMines() {
+      let currentMinesList = [];
+      
+      // Collect and temporarily remove all mines from the grid
+      for (let r = 0; r < gridRows; r++) {
+        for (let c = 0; c < gridCols; c++) {
+          for (let l = 0; l < 4; l++) {
+            if (isBad[r][c][l]) {
+              currentMinesList.push({r, c, l});
+              isBad[r][c][l] = false; 
+            }
+          }
+        }
+      }
+
+      currentMinesList.forEach(mine => {
+        // Define all 7 possible moves (including staying still)
+        let moves = [
+          {dr: -1, dc: 0, dl: 0}, // up
+          {dr: 1, dc: 0, dl: 0},  // down
+          {dr: 0, dc: -1, dl: 0}, // left
+          {dr: 0, dc: 1, dl: 0},  // right
+          {dr: 0, dc: 0, dl: 1},  // in
+          {dr: 0, dc: 0, dl: -1}, // out
+          {dr: 0, dc: 0, dl: 0}   // stay still
+        ];
+
+        // Filter valid moves within bounds
+        let validMoves = moves.map(m => ({
+          r: mine.r + m.dr,
+          c: mine.c + m.dc,
+          l: mine.l + m.dl
+        })).filter(pos => 
+          pos.r >= 0 && pos.r < gridRows &&
+          pos.c >= 0 && pos.c < gridCols &&
+          pos.l >= 0 && pos.l < 4
+        );
+
+        // Shuffle valid moves to ensure randomness
+        validMoves.sort(() => Math.random() - 0.5);
+
+        let moved = false;
+        // Find the first valid move that isn't already occupied by another mine
+        for (let pos of validMoves) {
+          if (!isBad[pos.r][pos.c][pos.l]) {
+            isBad[pos.r][pos.c][pos.l] = true;
+            moved = true;
+            break;
+          }
+        }
+
+        // If completely boxed in (highly unlikely), stay in original position
+        if (!moved) {
+          isBad[mine.r][mine.c][mine.l] = true;
+        }
+      });
+
+      updateAllCellCounts();
+    }
+
+    generateBtn.addEventListener('click', function() {
+      gridRows = parseInt(rowInput.value);
+      gridCols = parseInt(colInput.value);
+      minePercent = parseInt(percentInput.value);
+      mineSpeed = parseFloat(speedInput.value);
+
+      // Validation logic updated to allow mineSpeed >= 0
+      if (gridRows < 1 || gridRows > 10 || gridCols < 1 || gridCols > 10 || minePercent < 1 || minePercent > 100 || mineSpeed < 0 || isNaN(gridRows) || isNaN(gridCols) || isNaN(mineSpeed)) {
+        alert("Warning: Please enter valid numbers for the grid generator parameters.");
+        return; 
+      }
+
+      setupArea.style.display = 'none';
+      gameArea.style.display = 'flex';
+      container.innerHTML = '';
+      
+      actionBtns.forEach(b => b.classList.remove('active'));
+      actionBtns[0].classList.add('active');
+      currentAction = 'up';
+
+      container.style.gridTemplateColumns = `repeat(${gridCols}, 1fr)`;
+
+      isBad = Array.from({ length: gridRows }, () =>
+        Array.from({ length: gridCols }, () => Array(4).fill(false))
+      );
+
+      const cellsPerLevel = gridRows * gridCols;
+      const numBadPerLevel = Math.ceil(cellsPerLevel * (minePercent / 100));
+      let totalMinesPlaced = 0;
+
+      for (let l = 0; l < 3; l++) {
+        let placed = 0;
+        while (placed < numBadPerLevel) {
+          let r = Math.floor(Math.random() * gridRows);
+          let c = Math.floor(Math.random() * gridCols);
+          if (!isBad[r][c][l]) {
+            isBad[r][c][l] = true;
+            placed++;
+            totalMinesPlaced++;
+          }
+        }
+      }
+
+      minesLeftElement.innerText = totalMinesPlaced;
+
+      for (let r = 0; r < gridRows; r++) {
+        for (let c = 0; c < gridCols; c++) {
+          const cell = document.createElement('div');
+          cell.classList.add('grid-cell');
+          
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          cell.dataset.l = 0; 
+          
+          cell.style.backgroundColor = colors[0];
+          cell.innerText = countBadNeighbors(r, c, 0);
+          
+          cell.addEventListener('click', function(event) {
+            let currentL = parseInt(cell.dataset.l);
+
+            if (currentAction === 'mine') {
+              if (isBad[r][c][currentL]) {
+                cell.classList.add('exploding');
+                setTimeout(() => {
+                  cell.classList.remove('exploding');
+                  isBad[r][c][currentL] = false;
+                  let currentMines = parseInt(minesLeftElement.innerText)-1;
+                  minesLeftElement.innerText = currentMines;
+                  updateAllCellCounts();
+                  if (currentMines === 0) { triggerGameWin(); }
+                }, 1000); 
+              } else {
+                triggerGameOver();
+              }
+              return; 
+            }
+
+            if (isBad[r][c][currentL]) {
+              triggerGameOver();
+            } else {
+              let nextL;
+              if (currentAction === 'up') {
+                nextL = Math.min(currentL + 1, 3);
+              } else if (currentAction === 'down') {
+                nextL = Math.max(currentL - 1, 0); 
+              }
+              
+              cell.dataset.l = nextL;
+              cell.style.backgroundColor = colors[nextL];
+              cell.innerText = countBadNeighbors(r, c, nextL);
+            }
+          });
+
+          cell.addEventListener('contextmenu', function(event) {
+            event.preventDefault(); 
+          });
+
+          container.appendChild(cell);
+        }
+      }
+
+      // Start the dynamic mine movement timer if speed is greater than 0
+      clearInterval(moveInterval);
+      if (mineSpeed > 0) {
+        moveInterval = setInterval(moveMines, mineSpeed * 1000);
+      }
+    });
+  </script>
+
+</body>
+</html>
